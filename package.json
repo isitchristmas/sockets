@@ -9,8 +9,6 @@
     "express": "3.x",
     "redis": "3.x",
     "sockjs": "*",
-    "node-logentries": "0.0.2",
-    "winston": "*",
     "ejs": "*",
     "dateformat": "2.x",
     "badwords": "*",
