@@ -98,8 +98,13 @@ characters and events it doesn't know.
 - Rate limiting (`mouse_rate`, chat, clicks, scrolls) is done in the client.
 - Country comes from the client's `arrive`. Emoji paths such as
   `../emojis/<name>` in place of a country code are a tolerated easter egg, so
-  don't assume a two-letter code. `utils.validCountry()` is a placeholder for
-  validating this and currently returns its input.
+  don't assume a two-letter code. `utils.validCountry()` makes it a non-empty
+  string of up to 50 characters with no pipes (default `US`), but doesn't check
+  that it's a real country or emoji. The rebroadcast `arrive` still carries the
+  client's raw value.
+- Validate chat input before the `isBanned()` callback. The `try/catch` around
+  event handlers doesn't cover Redis callbacks, so an error there exits the
+  process.
 
 ### Redis
 

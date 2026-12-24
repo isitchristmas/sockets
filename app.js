@@ -157,12 +157,14 @@ on('promote', function(connection, data) {
 
 on('chat', function(connection, data) {
   if (live.chat != "true") return;
+  // validate here: errors in the async callback below would crash the process
+  if (typeof data.message != "string" || !data.message) return;
+  if (!connection._user.country) return; // hasn't arrived yet
 
   var user = connection._user;
   var time = Date.now();
 
   manager.isBanned(user.id, function(answer) {
-    data.message = data.message.toString(); // just in case
     if (answer || (data.message == connection._user.lastMessage) || utils.rejectText(data.message))
       onBannedChat(user.id, user.name, user.country, data.message);
     else
