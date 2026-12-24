@@ -14,9 +14,6 @@
     "badwords": "*",
     "request": "*"
   },
-  "bundledDependencies": [
-    "node-logentries"
-  ],
   "engines": {
     "node": "11.5.0"
   }
