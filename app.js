@@ -122,8 +122,8 @@ on('heartbeat', function(connection, data) {
 on('here', function(connection, data) {
   var to = connections[data.to];
   if (to) {
-    data.country = to._user.country;
-    data.id = to._user.id;
+    data.country = connection._user.country;
+    data.id = connection._user.id;
     send('here', to, data);
   }
 });
