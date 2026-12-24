@@ -28,7 +28,7 @@ The recommended development/deployment path for Heroku is:
 * Copy the template environment to `.env` and fill it out:
 
 ```bash
-cp env.example .env
+cp example.env .env
 ```
 
 * Test out by running the app with `foreman`, with the port you want:
@@ -37,10 +37,10 @@ cp env.example .env
 foreman start -p 3000
 ```
 
-* (Recommended) Install the Heroku config plugin and sync your `.env` to the server:
+* Set the env variables on Heroku (one or more at a time), for example:
 
 ```bash
-heroku config:push -o
+heroku config:set --app=app-name VAR1=value,VAR2=value
 ```
 
 There's a `Procfile` in this repo already that will run `node app.js`.
