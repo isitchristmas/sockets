@@ -12,6 +12,12 @@
     h1 {font-size: 120%;}
     h2 {font-size: 100%;}
     td {padding-right: 20px; padding-top: 10px; vertical-align: top;}
+
+    /* also keeps the page from flashing white on each refresh in dark mode */
+    :root {color-scheme: light dark;}
+    @media (prefers-color-scheme: dark) {
+      body {background-color: black; color: white;}
+    }
   </style>
 </head>
 <body>
