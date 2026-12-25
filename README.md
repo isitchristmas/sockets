@@ -94,6 +94,8 @@ The current state of "live" configuration is given to each client upon connectin
 Server config values include:
 
 * `chat`  - Enable the chat system with `true`, turn it off with anything else.
+* `chat_rate` - Minimum time, in milliseconds, between chat messages from one person, after a short burst. (Defaults to 2000.)
+* `rate_limits` - Set to `false` to turn off all server-side rate limits. (On by default. See `lib/limits.js`.)
 
 Client config values include:
 

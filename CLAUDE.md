@@ -55,6 +55,7 @@ prototypes, no transpiling.
 - `lib/manager.js` - Everything that touches Redis (presence, chat, bans, live
   config, analytics counters), plus outgoing Slack posts
 - `lib/utils.js` - Config loading, ID generation, logger, name and text filters
+- `lib/limits.js` - Rate limits for each connection, and connections per IP
 - `lib/admin.js`, `views/dashboard.html` - Dashboard, only when `IIC_ADMIN=true`
 - `lib/slack.js` - `POST /slack/chat`, only when Slack hooks are configured
 - `lib/names.js` - List of random default names
@@ -98,7 +99,10 @@ characters and events it doesn't know.
 - `rebroadcast()` forwards the sender's original string to keep motion cheap.
   `broadcast()` and `send()` serialize an object and overwrite its `_event`.
 - A rejected chat message is echoed only to its sender, so it looks sent.
-- Rate limiting (`mouse_rate`, chat, clicks, scrolls) is done in the client.
+- The client limits its own rate (`mouse_rate`, chat, clicks, scrolls). The
+  server has looser limits of its own in `lib/limits.js`, and drops anything
+  over them silently. People run bots here and they should keep working, so set
+  limits by what would hurt the server, not by what the website sends.
 - Country comes from the client's `arrive`. Emoji paths such as
   `../emojis/<name>` in place of a country code are a tolerated easter egg, so
   don't assume a two-letter code. `utils.validCountry()` makes it a non-empty

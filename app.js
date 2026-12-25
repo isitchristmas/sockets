@@ -5,6 +5,11 @@ function noop() {};
 var connections = {};
 
 var welcome = function(connection) {
+  if (!limits.connect(connection, live)) {
+    log.warn("[limited] too many connections from one address");
+    return connection.close();
+  }
+
   connection._user = {
     id: utils.generateId(),
     name: utils.randomName()
@@ -18,12 +23,31 @@ var welcome = function(connection) {
     live: live
   });
 
+  // time out clients that never send anything. until they've sent 'arrive', any
+  // message counts as a sign of life. after that, it takes a heartbeat.
+  setUserHeartbeat(connection._user.id);
+
   connection.on('data', function(message) {
     if (!message) return;
+
+    if (!limits.allow(connection, "total", live)) {
+      logLimited(connection, "total");
+      if (!limits.allow(connection, "dropped", live) && !connection._flooded) {
+        connection._flooded = true;
+        log.warn("[limited][" + connection._user.id + "] disconnecting for flooding");
+        connection.close();
+      }
+      return;
+    }
+
+    if (!connection._arrived) setUserHeartbeat(connection._user.id);
     if (message.length > 1000) return; // 1KB limit
 
     try {
       var data = JSON.parse(message) || {};
+      if (!limits.allow(connection, data._event, live))
+        return logLimited(connection, data._event);
+
       (events[data._event] || noop)(connection, data, message);
     } catch (e) {
       log.error("Error parsing message - " + message);
@@ -34,6 +58,14 @@ var welcome = function(connection) {
   connection.on('close', function() {
     userLeft(connection._user.id, (connection._timed_out ? "timed out" : "departing"));
   });
+};
+
+// only once per connection and limit, so that a flood doesn't fill the logs too
+var logLimited = function(connection, name) {
+  var logged = connection._limitsLogged = connection._limitsLogged || {};
+  if (logged[name]) return;
+  logged[name] = true;
+  log.warn("[limited][" + connection._user.id + "] " + name);
 };
 
 // send a single message to be serialized
@@ -106,10 +138,7 @@ on('arrive', function(connection, data, original) {
 
   // Establish the heartbeat timeout, which needs to be constantly
   // re-cleared upon a client-sent heartbeat event to keep the connection open.
-  //
-  // TODO: This should happen when the connection is created, not
-  // only when the 'arrive' event is sent. Otherwise, custom clients
-  // could decline to send the 'arrive' event and create zombie clients.
+  connection._arrived = true;
   setUserHeartbeat(connection._user.id);
 });
 
@@ -191,6 +220,7 @@ var express = require('express'),
 
 var util = require('util');
 var utils = require("./lib/utils"),
+    limits = require("./lib/limits"),
     env = (process.env.NODE_ENV || "development"),
     admin = (process.env.IIC_ADMIN == "true");
 
@@ -211,7 +241,10 @@ var serverId = (admin ? "admin" : utils.generateId(12)),
 var app = express(),
     server = http.createServer(app);
 
-var sockets = sockjs.createServer({log: log});
+var sockets = sockjs.createServer({
+  log: log,
+  faye_server_options: {maxLength: limits.MAX_BYTES}
+});
 sockets.installHandlers(server, {prefix: '/christmas'});
 
 // used for receiving Slack posts

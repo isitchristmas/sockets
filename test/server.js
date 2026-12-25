@@ -1,5 +1,5 @@
 // Runs the server against an in-memory Redis stand-in, on localhost only, and
-// checks chat and the input that used to break it. Run with: npm test
+// checks chat, rate limits, and the input that used to break it. Run with: npm test
 const net = require('net'), { spawn } = require('child_process');
 const APP = require('path').join(__dirname, '..');
 const WS = require(APP + '/node_modules/faye-websocket');
@@ -41,10 +41,10 @@ const redis = net.createServer(c => {
   });
 });
 
-function client() {
+function client(ip) {
   return new Promise((resolve, reject) => {
-    const w = new WS.Client(`ws://127.0.0.1:${PORT}/christmas/000/${Math.random().toString(36).slice(2)}/websocket`);
-    const o = { log: [], emit: (e, d) => w.send(JSON.stringify([JSON.stringify(Object.assign({ _event: e }, d))])) };
+    const w = new WS.Client(`ws://127.0.0.1:${PORT}/christmas/000/${Math.random().toString(36).slice(2)}/websocket`, null, ip ? { headers: { 'X-Forwarded-For': ip } } : {});
+    const o = { log: [], closed: false, emit: (e, d) => w.send(JSON.stringify([JSON.stringify(Object.assign({ _event: e }, d))])) };
     o.arrive = country => o.emit('arrive', { id: o.id, country, browser: 'x', version: 1, os: 'y', transport: 'websocket' });
     w.on('message', m => {
       if (m.data[0] != 'a') return;
@@ -54,6 +54,7 @@ function client() {
       });
     });
     w.on('error', reject);
+    w.on('close', () => { o.closed = true; resolve(o); });
   });
 }
 
@@ -95,6 +96,53 @@ function client() {
     await run('number message', 'US', { message: 5 }, none);
     await run('chat before arrive', 'SKIP', { message: 'early' }, none);
     await run('normal chat afterwards', 'DE', { message: 'still up' }, one('DE', 'still up', ''));
+
+    // limits. publishing to the "server" channel changes them live
+    const publish = message => subs.filter(s => s[1] == 'server').forEach(s => s[0].write(arr(['message', 'server', message])));
+    const count = (o, event) => o.log.filter(x => x._event == event).length;
+    const burst = async (o, n, event, data) => { for (let i = 0; i < n; i++) o.emit(event, data ? data(i) : {}); await wait(300); };
+
+    const chatty = await client(); chatty.arrive('US'); await wait(50); watcher.log.length = 0;
+    await burst(chatty, 10, 'chat', i => ({ message: 'spam ' + i }));
+    check('chat burst is limited to 3', count(watcher, 'chat') == 3, count(watcher, 'chat'));
+    await wait(2000); await burst(chatty, 1, 'chat', () => ({ message: 'later' }));
+    check('chat works again after waiting', count(watcher, 'chat') == 4);
+
+    const curious = await client();
+    await burst(curious, 10, 'recent');
+    check('history requests are limited to 3', count(curious, 'recent') == 3, count(curious, 'recent'));
+    await burst(curious, 10, 'promote', () => ({ given: 'wrong' })); await burst(curious, 1, 'promote', () => ({ given: 'test-only' }));
+    curious.arrive('US'); await wait(50); watcher.log.length = 0; await burst(curious, 1, 'chat', () => ({ message: 'am I the owner' }));
+    check('password guesses stop working after 5', watcher.log.some(x => x._event == 'chat' && !x.promoted));
+
+    const mover = await client(); mover.arrive('US'); await wait(50); mover.arrive('FR'); await wait(50); watcher.log.length = 0;
+    await burst(mover, 1, 'chat', () => ({ message: 'moved' }));
+    check('a bot can change country by arriving again', watcher.log.some(x => x.message == 'moved' && x.country == 'FR'));
+    watcher.log.length = 0;
+    for (let i = 0; i < 100; i++) { mover.emit('motion', { id: mover.id, x: -5, y: -5, c: 'FR' }); await wait(6); }
+    await wait(200);
+    check('a fast bot loses no movement', count(watcher, 'motion') == 100 && !mover.closed, count(watcher, 'motion'));
+
+    const flooder = await client();
+    for (let i = 0; i < 40 && !flooder.closed; i++) await burst(flooder, 200, 'motion', () => ({ id: flooder.id })).then(() => {}, () => {});
+    check('a flooder is disconnected', flooder.closed);
+
+    const big = await client(); big.emit('chat', { message: 'x'.repeat(100 * 1024) }); await wait(300);
+    check('an oversized message is refused', big.closed);
+
+    const same = await Promise.all(Array.from({ length: 52 }, (_, i) => client('fake' + i + ', 203.0.113.9'))); await wait(300);
+    check('one address gets 50 connections', same.filter(o => !o.closed).length == 50, same.filter(o => !o.closed).length);
+    const other = await client('203.0.113.10'); check('another address still gets in', !!other.id && !other.closed);
+
+    publish('rate_limits:false'); await wait(100); watcher.log.length = 0;
+    await burst(chatty, 10, 'chat', i => ({ message: 'unlimited ' + i }));
+    check('limits can be turned off live', count(watcher, 'chat') == 10, count(watcher, 'chat'));
+    publish('rate_limits:true');
+
+    publish('death_interval:500'); await wait(100);
+    const silent = await client(), lurker = await client();
+    for (let i = 0; i < 5; i++) { await wait(200); lurker.emit('hi', {}); }
+    check('a silent client times out, one that sends anything does not', silent.closed && !lurker.closed);
   } catch (e) { failed++; console.log('ERROR', e.message); }
   console.log('server', exited === null ? 'still running' : 'EXITED ' + exited, '| failures:', failed);
   if (failed) console.log(out.slice(-2500));
