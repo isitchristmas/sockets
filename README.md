@@ -83,11 +83,31 @@ Whether chat is enabled is only controlled server-side. Enable chat:
 publish server chat:true
 ```
 
+Slow chat down to one message every 5 seconds per person:
+
+```
+publish server chat_rate:5000
+```
+
+Turn off server-side rate limits, for example if they're blocking people they shouldn't:
+
+```
+publish server rate_limits:false
+```
+
+Turn them back on:
+
+```
+publish server rate_limits:true
+```
+
 Changes to the mouse rate limit need to also be seen client-side. Rate limit mouse events to one every 50ms (20 fps):
 
 ```
 publish client mouse_rate:50
 ```
+
+Changes are saved in Redis, so they stay in effect after a restart or deploy until you change them again.
 
 The current state of "live" configuration is given to each client upon connecting to the server, so everyone should stay more or less in sync.
 
@@ -95,7 +115,7 @@ Server config values include:
 
 * `chat`  - Enable the chat system with `true`, turn it off with anything else.
 * `chat_rate` - Minimum time, in milliseconds, between chat messages from one person, after a short burst. (Defaults to 2000.)
-* `rate_limits` - Set to `false` to turn off all server-side rate limits. (On by default. See `lib/limits.js`.)
+* `rate_limits` - Set to `false` to turn off the server's message rate limits and its limit on connections per IP address. The cap on message size and the timeout for silent clients stay on. (On by default. See `lib/limits.js`.)
 
 Client config values include:
 
