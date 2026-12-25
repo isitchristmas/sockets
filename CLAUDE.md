@@ -26,9 +26,12 @@ LOG=3 node app.js
 
 # Run as the admin instance, which adds /dashboard?admin=<password>
 IIC_ADMIN=true PORT=3001 node app.js
+
+# Check chat and malformed input, against an in-memory Redis stand-in
+npm test
 ```
 
-No test, lint, or build commands exist.
+No lint or build commands exist.
 
 **Check which Redis you're pointed at before starting the app.** On startup,
 every non-admin process deletes the shared `users` hash (`clearUsers()`), and
@@ -42,7 +45,7 @@ To try it with the web app, start this server, then run `web` with
 
 ## Architecture
 
-**Tech stack:** Node, Express 3, SockJS, Redis (`redis` 3.x, callback API),
+**Tech stack:** Node 26, Express 5, SockJS, Redis (`redis` 3.x, callback API),
 EJS for the dashboard. Old-style JavaScript throughout: `var`, callbacks,
 prototypes, no transpiling.
 
@@ -158,11 +161,13 @@ After a deploy, `publish command reconnect` makes clients reconnect, and
 
 ## Gotchas
 
-- `package.json` pins Node 11.5.0, far older than the Node 22 that `web` uses.
-- Express is 3.x, so 4.x examples and middleware often don't apply (for example,
-  `express.urlencoded()` and `req.param()` here are the 3.x versions).
-- Several dependencies are declared as `*`, so `package-lock.json` is what
-  actually fixes their versions. Avoid regenerating it casually.
+- SockJS is unmaintained and asks for old WebSocket packages with known
+  vulnerabilities, so `overrides` in `package.json` forces newer ones. After
+  changing dependencies, check that `npm audit` is clean. If it isn't, try again
+  without `node_modules` and `package-lock.json`, since npm can hold on to old
+  versions.
+- `redis` is deliberately still 3.x. Later versions use promises instead of
+  callbacks, so upgrading means rewriting most of `lib/manager.js`.
 - `origin/update-packages` is an old, unmerged branch. Its `package.json` is
   behind `master` (older `ejs`, for example), so don't base upgrades on it.
 - `LIVE_MOUSE_RATE` doesn't exist: with `DEPLOYMENT=env`, `mouse_rate` comes only

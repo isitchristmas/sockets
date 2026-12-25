@@ -2,7 +2,7 @@
 <html>
 <head>
 
-  <% if (!req.param("no_refresh")) { %>
+  <% if (!req.query.no_refresh) { %>
     <meta http-equiv="refresh" content="5" />
   <% } %>
   <title>The North Pole</title>
@@ -54,7 +54,7 @@
       [<%= host %>][<%= server %>]
       (<%= servers[serverHost].length %>)
 
-      <% var stats = system[server]; %>
+      <% var stats = system && system[server]; // empty at first %>
       <% if (stats) { %>
         [<%= [stats.loadavg0, stats.loadavg1, stats.loadavg2].join(", ") %>] (<%= stats.rss %>M)
       <% } %>
@@ -77,7 +77,7 @@
       [<%= host %>][<%= server.slice(0,6) %>]
       (<%= servers[serverHost].length %>)
 
-      <% var stats = system[server]; %>
+      <% var stats = system && system[server]; // empty at first %>
       <% if (stats) { %>
         [<%= [stats.loadavg0, stats.loadavg1, stats.loadavg2].join(", ") %>] (<%= stats.rss %>M)
       <% } %>
