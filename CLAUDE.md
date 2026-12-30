@@ -172,7 +172,5 @@ After a deploy, `publish command reconnect` makes clients reconnect, and
   versions.
 - `redis` is deliberately still 3.x. Later versions use promises instead of
   callbacks, so upgrading means rewriting most of `lib/manager.js`.
-- `origin/update-packages` is an old, unmerged branch. Its `package.json` is
-  behind `master` (older `ejs`, for example), so don't base upgrades on it.
 - `LIVE_MOUSE_RATE` doesn't exist: with `DEPLOYMENT=env`, `mouse_rate` comes only
   from Redis, or else the client's own default.
